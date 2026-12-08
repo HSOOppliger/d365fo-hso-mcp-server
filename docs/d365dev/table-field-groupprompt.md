@@ -1,6 +1,6 @@
 # feat(table): set a table field's GroupPrompt with `fieldGroupPrompt`
 
-*Upstream pull request for dynamics365ninja/d365fo-mcp-server, not filed yet. Branch `feature/table-field-groupprompt` = one commit, `7058b605` on upstream `main` `53d16d08`. On `d365dev` since 2026-12-08 as `082b7984`, tag `v1.27.1-d365dev.1`; for this, `d365dev` was rebuilt on unreleased upstream `main` `53d16d08` (exception to the release-tag sync rule), because the change uses the table operation registry (#1401), which v1.27.1 does not have. The text below is the PR description to file; its test counts are for the PR branch.*
+*Upstream pull request [#1414](https://github.com/dynamics365ninja/d365fo-mcp-server/pull/1414) for dynamics365ninja/d365fo-mcp-server, filed 2026-12-08 from branch `feature/table-field-groupprompt` = one commit, `7058b605` on upstream `main` `53d16d08`. On `d365dev` since 2026-12-08 as `082b7984`, tag `v1.27.1-d365dev.1`; for this, `d365dev` was rebuilt on unreleased upstream `main` `53d16d08` (exception to the release-tag sync rule), because the change uses the table operation registry (#1401), which v1.27.1 does not have. The pick is dropped when `d365dev` is rebased onto the upstream release that contains the merged PR. The text below is the PR description as filed; its test counts are for the PR branch.*
 
 ## The gap
 
