@@ -43,6 +43,8 @@ Not supported, and refused with a message. Microsoft's docs ("Modify existing fi
 through extension") list Label, HelpText, CountryRegionCodes and ExtendedDataType as the field
 properties an extension can change. Of 1,004 shipped table extensions, 3 carry
 `<FieldModifications>` (Label, CountryRegionCodes, and one empty entry); none overrides GroupPrompt.
+Visual Studio agrees: on a base-table field inside a table extension, GroupPrompt is not editable
+in the property sheet.
 
 ## Tests
 
@@ -54,6 +56,9 @@ write the field), enum path, skip, view refusal; modify-field add/replace/remove
 with fieldLabel (bridge gets the label only), base-field refusal, data-entity refusal;
 add-field-modification refusal; op-spec contract. Op-spec snapshot updated.
 
-- [ ] Tested on a dev VM (add-field on a table extension + build; modify-field replace/remove; VS property sheet check that GroupPrompt is not editable on a base field)
+- [x] Tested on a dev VM, through the write-only companion: add-field on a table extension with a
+  label id and with raw text, modify-field set / replace / remove (`""`), then a build with no
+  errors. In Visual Studio's property sheet GroupPrompt is not editable on a base-table field
+  inside a table extension, which confirms the refusal.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
