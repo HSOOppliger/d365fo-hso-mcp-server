@@ -122,7 +122,7 @@ import {
   directXmlModifyControlProperty, directXmlSetFormDataSourceInsertIfEmpty, directXmlModifyFormDataSourceProperty,
 } from './directXmlWriters.js';
 import { addMethodWithXmlFallback, removeMethodWithXmlFallback } from './methodXmlFallback.js';
-import { MODIFY_OPERATIONS } from './ops/registry.js';
+import { MODIFY_OPERATIONS, typedModifyOperation } from './ops/registry.js';
 import { INDEX_FIELD_SCHEMA } from './ops/table/indexes.js';
 import { noteAutoCorrection } from './ops/operation.js';
 import { addReportParameter, refreshReportDataset } from './reportDesignXml.js';
@@ -503,7 +503,7 @@ export const ModifyD365FileArgsSchema = z.object({
   objectType: z.enum([
     'class', 'table', 'form', 'enum', 'query', 'view', 'edt', 'data-entity', 'report',
     'table-extension', 'class-extension', 'form-extension', 'enum-extension', 'edt-extension',
-    'data-entity-extension',
+    'data-entity-extension', 'query-extension',
     'menu-item-display', 'menu-item-action', 'menu-item-output',
     'menu-item-display-extension', 'menu-item-action-extension', 'menu-item-output-extension',
     'menu', 'menu-extension',
@@ -1979,8 +1979,8 @@ async function runModify(
     const bridgeStartedAt = Date.now();
     _bridgeRetry: do {
       bridgeResult = null;
-
-    switch (operation) {
+      const typedOp = typedModifyOperation(objectType, operation); // an object type's own module wins over the switch arm
+    switch (typedOp ? '' : operation) {
       case 'add-method': {
         // sourceCode and methodCode are aliases; sourceCode wins when both are set.
         const methodSource = args.sourceCode ?? (args as any).methodCode;
@@ -2686,7 +2686,7 @@ async function runModify(
       }
       default: {
         // Operations that moved to the registry (write/ops/) run here; the steps before and after are shared.
-        const registered = MODIFY_OPERATIONS.get(operation);
+        const registered = typedOp ?? MODIFY_OPERATIONS.get(operation);
         if (!registered) throw new Error(`Unsupported operation: ${operation}`);
         const ran = await registered.run({ operation, objectType, objectName, actualFilePath, args, bridge: context.bridge, symbolIndex, autoCorrect, autoCorrectNotes, preprefixFieldName });
         if ('content' in ran) return ran;

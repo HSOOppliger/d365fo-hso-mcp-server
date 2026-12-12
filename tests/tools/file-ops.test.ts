@@ -2079,6 +2079,107 @@ describe('modify_d365fo_file', () => {
     expect(writtenMenu[1]).toMatch(/<Name>ContosoSetup<\/Name>\r?\n\t\t\t<Elements>\r?\n\t\t\t\t<AxMenuElement xmlns="" i:type="AxMenuElementMenuItem">/);
   });
 
+  describe('query-extension', () => {
+    // No C# op writes an AxQuerySimpleExtension: the three operations run from
+    // write/ops/query/extension.ts, checked against the base query.
+    const extPath = 'K:\\PackagesLocalDirectory\\MyPackage\\MyModel\\AxQuerySimpleExtension\\CustTableListPage.ContosoExtension.xml';
+    const basePath = 'K:\\PackagesLocalDirectory\\ApplicationSuite\\Foundation\\AxQuery\\CustTableListPage.xml';
+    const extXml = [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      '<AxQuerySimpleExtension xmlns:i="http://www.w3.org/2001/XMLSchema-instance">',
+      '\t<Name>CustTableListPage.ContosoExtension</Name>',
+      '\t<DataSources />', '\t<Fields />', '\t<OrderByFields />', '\t<PropertyModifications />',
+      '\t<RangeModifications />', '\t<Ranges />', '\t<Relations />', '\t<RootDataSources />',
+      '</AxQuerySimpleExtension>',
+    ].join('\r\n');
+    const baseXml = [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      '<AxQuery xmlns:i="http://www.w3.org/2001/XMLSchema-instance" xmlns="" i:type="AxQuerySimple">',
+      '\t<Name>CustTableListPage</Name>',
+      '\t<DataSources>',
+      '\t\t<AxQuerySimpleRootDataSource>',
+      '\t\t\t<Name>CustTable</Name>', '\t\t\t<Table>CustTable</Table>',
+      '\t\t\t<DataSources />', '\t\t\t<DerivedDataSources />', '\t\t\t<Fields />', '\t\t\t<Ranges />',
+      '\t\t</AxQuerySimpleRootDataSource>',
+      '\t</DataSources>',
+      '</AxQuery>',
+    ].join('\r\n');
+
+    async function modify(args: Record<string, unknown>) {
+      const fsMod = await import('fs/promises');
+      (fsMod.writeFile as any).mockClear();
+      (fsMod.readFile as any).mockImplementation(async (p: string) => {
+        if (p.includes('AxQuerySimpleExtension')) return extXml;
+        if (p === basePath) return baseXml;
+        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      });
+      // The symbol index knows where the base query lives.
+      (ctx.symbolIndex as any).db.stmt.get.mockImplementation((type: string, name: string) =>
+        type === 'query' && name === 'CustTableListPage' ? { file_path: basePath } : undefined);
+      const bridge = { isReady: true, metadataAvailable: true, addDataSource: vi.fn(), refreshProvider: vi.fn() };
+      (ctx as any).bridge = bridge;
+      const result = await modifyD365FileTool(req('modify_d365fo_file', {
+        objectType: 'query-extension', objectName: 'CustTableListPage.ContosoExtension', filePath: extPath, ...args,
+      }), ctx);
+      const write = (fsMod.writeFile as any).mock.calls.find((c: any[]) => c[0].includes('CustTableListPage.ContosoExtension.xml'));
+      return { result, bridge, written: write?.[1] as string | undefined };
+    }
+
+    it('create writes the empty extension into AxQuerySimpleExtension under the dot-notation name', async () => {
+      const result = await handleCreateD365File(req('create_d365fo_file', {
+        objectType: 'query-extension',
+        objectName: 'CustTableListPage',
+        modelName: 'Contoso',
+        packageName: 'Contoso',
+        packagePath: 'K:\\PackagesLocalDirectory',
+        addToProject: false,
+      }));
+      expect((result as any).isError).not.toBe(true);
+      const fsMod = await import('fs/promises');
+      const write = (fsMod.writeFile as any).mock.calls.find((c: any[]) => /AxQuerySimpleExtension[\\/]CustTableListPage\.[^\\/]*\.xml/.test(c[0]));
+      expect(write).toBeDefined();
+      expect(write[1]).toContain('<AxQuerySimpleExtension xmlns:i="http://www.w3.org/2001/XMLSchema-instance">');
+      expect(write[1]).toContain('\t<Fields />\r\n\t<OrderByFields />\r\n\t<PropertyModifications />');
+    });
+
+    it('add-data-source joins a data source to the base root without the bridge', async () => {
+      const { result, bridge, written } = await modify({
+        operation: 'add-data-source', dataSourceName: 'CustTrans', dataSourceTable: 'CustTrans',
+        linkType: 'OuterJoin', useRelations: true,
+      });
+      expect(result.isError, result.content[0].text).toBeFalsy();
+      expect(bridge.addDataSource).not.toHaveBeenCalled();
+      expect(result.content[0].text).toContain("joined to 'CustTable'");
+      expect(result.content[0].text).not.toContain('could not be read');
+      expect(written).toContain('\t\t<AxQueryExtensionEmbeddedDataSource>\r\n\t\t\t<Parent>CustTable</Parent>');
+      expect(written).toContain('<JoinMode>OuterJoin</JoinMode>\r\n\t\t\t\t<UseRelations>Yes</UseRelations>');
+    });
+
+    it('add-query-field and add-query-range write root entries with their Parent', async () => {
+      const field = await modify({ operation: 'add-query-field', dataSource: 'CustTable', fieldName: 'CustGroup' });
+      expect(field.result.isError).toBeFalsy();
+      expect(field.written).toContain('<AxQueryExtensionQueryDataSourceField>\r\n\t\t\t<Parent>CustTable</Parent>');
+
+      const range = await modify({ operation: 'add-query-range', dataSourceName: 'CustTable', rangeField: 'CustGroup' });
+      expect(range.result.isError).toBeFalsy();
+      expect(range.written).toContain('<AxQueryExtensionQueryDataSourceRange>\r\n\t\t\t<Parent>CustTable</Parent>');
+      expect(range.written).not.toContain('<Value>');
+    });
+
+    it('refuses a data source the base query does not have, and form-only parameters, writing nothing', async () => {
+      const unknown = await modify({ operation: 'add-query-field', dataSource: 'VendTable', fieldName: 'AccountNum' });
+      expect(unknown.result.isError).toBe(true);
+      expect(unknown.result.content[0].text).toContain('base query: CustTable');
+      expect(unknown.written).toBeUndefined();
+
+      const form = await modify({
+        operation: 'add-data-source', dataSourceName: 'CustTrans', dataSourceTable: 'CustTrans', useRelations: true, insertIfEmpty: false,
+      });
+      expect(form.result.isError).toBe(true);
+      expect(form.written).toBeUndefined();
+    });
+  });
+
   it('wrap-controls and move-control on a form go to the XML writer, and refuse a form extension', async () => {
     const fsMod = await import('fs/promises');
     const formXml =
