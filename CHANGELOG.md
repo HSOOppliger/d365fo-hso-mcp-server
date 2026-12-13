@@ -45,9 +45,11 @@ those are called out explicitly below.
   the range in). The writer follows the 19 shipped and 40 Visual Studio-written query
   extensions: an addition to a base data source is a root entry with its `<Parent>`, one to
   a data source the extension adds goes inside it, and relations are named
-  `Relation<Suffix><n>`. It checks every data source name against the base query and every
-  field against the index, refuses a duplicate name and a join that is missing (a cross
-  join), and skips what is already there. No bridge change.
+  `Relation<Suffix><n>`. It reads the base query from the index or, without an index entry,
+  from any package folder, checks every data source name against it and every field
+  against the index, refuses a duplicate name and a join that is missing (a cross join),
+  and skips what is already there. When the base query is found nowhere it refuses and
+  writes nothing, because an unknown `<Parent>` only fails at build. No bridge change.
 - **`get_object_info` reads a model's BP suppression list.** New
   `objectType="ignore-diagnostic-list"` (single and `objects[]` forms) lists the
   `<Diagnostic>` entries of a `{Model}_BPSuppressions.xml`: path, moniker, severity and

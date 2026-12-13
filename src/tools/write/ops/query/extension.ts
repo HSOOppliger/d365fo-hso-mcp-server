@@ -13,6 +13,7 @@ import * as fs from 'fs/promises';
 import { withFileLock, writeFileAtomic } from '../../../../utils/atomicFileWrite.js';
 import { normalizeD365Xml } from '../../../../utils/d365XmlNormalizer.js';
 import { findBaseObjectXml } from '../../../../utils/baseObjectXml.js';
+import { findAotFilesInAllPackages } from '../../../../utils/objectFileLookup.js';
 import { D365FO_FILE_OP_SPECS } from '../../../specs/d365foFileOpSpecs.js';
 import {
   addQueryExtensionDataSource, addQueryExtensionField, addQueryExtensionRange, queryDataSources,
@@ -22,19 +23,43 @@ import { viaXmlFallback } from '../../directXmlWriters.js';
 import { indexedTableHasField } from '../../queryFieldOp.js';
 import type { ModifyBridgeResult, ModifyOpContext, ModifyOperation } from '../operation.js';
 
-type Edit = (xml: string, base: QueryDataSourceInfo[] | null, hasField?: TableHasField) => QueryExtensionEdit;
+type Edit = (xml: string, base: QueryDataSourceInfo[], hasField?: TableHasField) => QueryExtensionEdit;
+
+/**
+ * The base query's XML: findBaseObjectXml, else every package folder. With no index
+ * (a write-only companion, or an index not built yet) findBaseObjectXml looks in the
+ * configured model only, which never holds a shipped query such as CustTable.
+ */
+async function readBaseQueryXml(name: string, symbolIndex: unknown): Promise<string | null> {
+  const found = await findBaseObjectXml('query', name, symbolIndex).catch(() => null);
+  if (found) return found;
+  const fileName = `${name.toLowerCase()}.xml`;
+  const [file] = await findAotFilesInAllPackages('AxQuery', n => n.toLowerCase() === fileName).catch(() => []);
+  return file ? fs.readFile(file, 'utf-8').catch(() => null) : null;
+}
 
 /**
  * Read the extension and its base query, run the edits in order on the text, and write
- * once. All or nothing: the first refusal writes nothing.
+ * once. All or nothing: the first refusal writes nothing. Without the base query no
+ * data source name can be checked, and a wrong <Parent> only fails at build, so an
+ * unreadable base query refuses too.
  */
 async function applyEdits(ctx: ModifyOpContext, edits: Edit[]): Promise<ModifyBridgeResult> {
   const { actualFilePath: filePath, operation } = ctx;
   return withFileLock(filePath, async () => {
     let xml = (await fs.readFile(filePath, 'utf-8')).replace(/^﻿/, '').replace(/\r\n/g, '\n');
     const baseName = queryExtensionBaseName(ctx.objectName);
-    const baseXml = baseName ? await findBaseObjectXml('query', baseName, ctx.symbolIndex).catch(() => null) : null;
+    const baseXml = baseName ? await readBaseQueryXml(baseName, ctx.symbolIndex) : null;
     const base = baseXml ? queryDataSources(baseXml) : null;
+    if (!base) {
+      return {
+        success: false,
+        message: `❌ ${operation} on query extension '${ctx.objectName}': the base query ` +
+          `'${baseName || '(none: objectName has no "<BaseQuery>." part)'}' was found neither in the index nor in ` +
+          'any package folder, so no data source name can be checked. Check the name before the dot ' +
+          '(it must be an existing AxQuery) — nothing was written.',
+      };
+    }
     let db: any;
     try { db = (ctx.symbolIndex as any)?.getReadDb?.(); } catch { db = undefined; }
     const hasField: TableHasField | undefined = db ? (table, field) => indexedTableHasField(db, table, field) : undefined;
@@ -55,10 +80,7 @@ async function applyEdits(ctx: ModifyOpContext, edits: Edit[]): Promise<ModifyBr
       messages.push(r.message);
     }
     if (changed) await writeFileAtomic(filePath, normalizeD365Xml(xml));
-    const warning = base ? '' :
-      `\n⚠️ The base query '${baseName || '(unknown)'}' could not be read, so the data source names ` +
-      'were not checked against it. Build the project to confirm them.';
-    return { success: true, message: `${messages.join('\n')}${changed ? ` File: ${filePath}` : ''}${warning}` };
+    return { success: true, message: `${messages.join('\n')}${changed ? ` File: ${filePath}` : ''}` };
   });
 }
 

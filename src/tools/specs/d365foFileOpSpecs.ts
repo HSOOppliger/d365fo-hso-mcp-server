@@ -1295,7 +1295,8 @@ export const D365FO_FILE_CREATE_PROPERTY_SPECS: Record<string, string> = {
     'modify add-query-field',
   'query-extension':
     'none — objectName="<BaseQuery>.<Suffix>" (create does not look the query up; the modify operations read ' +
-    'it and check every data source name against it). Writes the empty extension; fill it ' +
+    'it — from the index, else any package folder — check every data source name against it, and refuse ' +
+    'when it is found nowhere). Writes the empty extension; fill it ' +
     'with modify (or operations[] on this create): add-data-source (a joined data source), add-query-field, ' +
     'add-query-range, each on a data source of the base query or on one the extension adds',
   view:

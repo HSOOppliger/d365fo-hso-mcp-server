@@ -2105,17 +2105,31 @@ describe('modify_d365fo_file', () => {
       '</AxQuery>',
     ].join('\r\n');
 
-    async function modify(args: Record<string, unknown>) {
+    /** Where the base query is: in the index (default), only in a package folder, or nowhere. */
+    type BaseAt = 'index' | 'package-folder' | 'nowhere';
+
+    async function modify(args: Record<string, unknown>, baseAt: BaseAt = 'index') {
       const fsMod = await import('fs/promises');
+      const { resetPackageFolderCache } = await import('../../src/utils/objectFileLookup');
+      resetPackageFolderCache();
       (fsMod.writeFile as any).mockClear();
       (fsMod.readFile as any).mockImplementation(async (p: string) => {
         if (p.includes('AxQuerySimpleExtension')) return extXml;
-        if (p === basePath) return baseXml;
+        if (baseAt !== 'nowhere' && p.replace(/\//g, '\\') === basePath) return baseXml;
         throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
       });
-      // The symbol index knows where the base query lives.
+      // One package folder, ApplicationSuite\Foundation, holding the base query.
+      const dir = (name: string) => ({ name, isDirectory: () => true, isSymbolicLink: () => false });
+      (fsMod.readdir as any).mockImplementation(async (p: string) => {
+        if (baseAt !== 'package-folder') return [];
+        const at = p.replace(/\//g, '\\');
+        if (at === 'K:\\PackagesLocalDirectory') return [dir('ApplicationSuite')];
+        if (at === 'K:\\PackagesLocalDirectory\\ApplicationSuite') return [dir('Foundation')];
+        if (at === 'K:\\PackagesLocalDirectory\\ApplicationSuite\\Foundation\\AxQuery') return ['CustTableListPage.xml'];
+        return [];
+      });
       (ctx.symbolIndex as any).db.stmt.get.mockImplementation((type: string, name: string) =>
-        type === 'query' && name === 'CustTableListPage' ? { file_path: basePath } : undefined);
+        baseAt === 'index' && type === 'query' && name === 'CustTableListPage' ? { file_path: basePath } : undefined);
       const bridge = { isReady: true, metadataAvailable: true, addDataSource: vi.fn(), refreshProvider: vi.fn() };
       (ctx as any).bridge = bridge;
       const result = await modifyD365FileTool(req('modify_d365fo_file', {
@@ -2177,6 +2191,32 @@ describe('modify_d365fo_file', () => {
       });
       expect(form.result.isError).toBe(true);
       expect(form.written).toBeUndefined();
+    });
+
+    it('reads a base query the index does not know from a package folder, and checks against it', async () => {
+      // Regression: with an empty index only the configured model was searched, so a
+      // shipped base query was never read and any data source name was written.
+      const ok = await modify({ operation: 'add-query-field', dataSource: 'CustTable', fieldName: 'CustGroup' }, 'package-folder');
+      expect(ok.result.isError, ok.result.content[0].text).toBeFalsy();
+      expect(ok.written).toContain('<Parent>CustTable</Parent>');
+
+      const unknown = await modify({ operation: 'add-query-field', dataSource: 'NoSuchDs', fieldName: 'Name' }, 'package-folder');
+      expect(unknown.result.isError).toBe(true);
+      expect(unknown.result.content[0].text).toContain('base query: CustTable');
+      expect(unknown.written).toBeUndefined();
+    });
+
+    it('refuses every operation when the base query is found nowhere, writing nothing', async () => {
+      for (const args of [
+        { operation: 'add-query-field', dataSource: 'CustTable', fieldName: 'CustGroup' },
+        { operation: 'add-query-range', dataSourceName: 'CustTable', rangeField: 'CustGroup' },
+        { operation: 'add-data-source', dataSourceName: 'CustTrans', dataSourceTable: 'CustTrans', useRelations: true },
+      ]) {
+        const { result, written } = await modify(args, 'nowhere');
+        expect(result.isError, args.operation).toBe(true);
+        expect(result.content[0].text).toContain("base query 'CustTableListPage' was found neither in the index nor in any package folder");
+        expect(written).toBeUndefined();
+      }
     });
   });
 
