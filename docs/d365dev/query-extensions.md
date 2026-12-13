@@ -1,6 +1,6 @@
 # feat(query): create and fill query extensions (joined data source, field, range)
 
-*Upstream pull request for dynamics365ninja/d365fo-mcp-server, not filed yet. Branch `feature/query-extensions` = one commit, `e9f2faea` on upstream `main` `fbd32003`. On `d365dev` as `bd04ccb9`. The pick is dropped when `d365dev` is rebased onto the upstream release that contains the merged PR. VM test: first run found one bug (fixed in `ae49e999`, picked as `d448a94f`; squashed into the feature commit before filing), rerun pending.*
+*Upstream pull request for dynamics365ninja/d365fo-mcp-server, not filed yet. Branch `feature/query-extensions` = one commit, `e9f2faea` on upstream `main` `fbd32003`. On `d365dev` as `bd04ccb9`. The pick is dropped when `d365dev` is rebased onto the upstream release that contains the merged PR. VM test: runs 1 and 2 each found one bug (fixups `ae49e999` and `49772e38`, picked as `d448a94f` and `6cf8e0ed`; squashed into the feature commit before filing), run 3 pending.*
 
 ## The gap
 
@@ -93,20 +93,25 @@ are a separate export, so a rebase after it is mechanical.
   nested under an added one, idempotent; refusals (no / two / half join, unknown parent with the list, base name
   taken, unknown field, several roots, unreadable base, not an extension); fields and ranges on base and added
   data sources, skips, alias and name clashes, value escaping, the older four-collection layout.
-- `tests/tools/file-ops.test.ts` (+6), through the real tools: `create` writes the template into
+- `tests/tools/file-ops.test.ts` (+7), through the real tools: `create` writes the template into
   `AxQuerySimpleExtension` under the dot-notation name; `add-data-source` (base root found through the index,
   no bridge call), `add-query-field`, `add-query-range`; refusals write nothing; a base query the index does
-  not know is read from a package folder and checked against; a base query found nowhere refuses all three.
+  not know is read from a package folder and checked against; a base query found nowhere refuses all three;
+  with no columns in the index, fields are checked against the table XML and a table extension (system
+  fields pass, a field group's entries do not count).
 - `tests/bridge/canBridgeModify.test.ts` (+1), `tests/tools/modifyOperationRegistry.test.ts` (+1, snapshot: the
   objectType list).
 
-`npm run build`, `typecheck`, `lint` (no new findings) and `test:run` pass (675 files, 9,212 tests), except
+`npm run build`, `typecheck`, `lint` (no new findings) and `test:run` pass (675 files, 9,213 tests), except
 `tests/packaging/publishedFiles.test.ts`, which fails the same way on `main` on this machine.
 
 - [ ] Tested on a dev VM: create a query extension of a standard query, add a joined data source, a field and a
   range, build. First run (empty index): create, the join, both fields, both ranges (one without a value) and
   the idempotent repeat were written as Visual Studio writes them. But the base query was not found, so an
   unknown data source name was written with only a warning. Fixed: the base query is read from any package
-  folder, and the operations refuse when it is found nowhere. Rerun pending.
+  folder, and the operations refuse when it is found nowhere. Second run: `NoSuchDs` and the cross join were
+  refused, but an unknown field was written, because the index listed no columns of the table. Fixed: such a
+  field is checked against the table's XML and its extensions (`indexedTableFieldStatus` tells "not listed"
+  from "cannot judge"; `indexedTableHasField` answers as before). Third run pending.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
