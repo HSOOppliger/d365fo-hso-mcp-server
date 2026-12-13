@@ -1,6 +1,6 @@
 # feat(query): create and fill query extensions (joined data source, field, range)
 
-*Upstream pull request for dynamics365ninja/d365fo-mcp-server, not filed yet. Branch `feature/query-extensions` = one commit, `e402a405` on upstream `main` `fbd32003` (the first commit `e9f2faea` and its two VM-test fixups, squashed; before the squash: `backup/query-extensions-prefixup`). On `d365dev` as `bd04ccb9` + `d448a94f` + `6cf8e0ed`. The picks are dropped when `d365dev` is rebased onto the upstream release that contains the merged PR.*
+*Upstream pull request dynamics365ninja/d365fo-mcp-server#1447, filed 2026-12-14. Branch `feature/query-extensions` = one commit, `e402a405` on upstream `main` `fbd32003` (the first commit `e9f2faea` and its two VM-test fixups, squashed; before the squash: `backup/query-extensions-prefixup`). On `d365dev` as `bd04ccb9` + `d448a94f` + `6cf8e0ed`. The picks are dropped when `d365dev` is rebased onto the upstream release that contains the merged PR.*
 
 ## The gap
 
