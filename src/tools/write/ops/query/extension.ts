@@ -20,7 +20,8 @@ import {
   queryExtensionBaseName, type QueryDataSourceInfo, type QueryExtensionEdit, type TableHasField,
 } from '../../../xml/queryExtensionXml.js';
 import { viaXmlFallback } from '../../directXmlWriters.js';
-import { indexedTableHasField } from '../../queryFieldOp.js';
+import { indexedTableFieldStatus, SYSTEM_FIELDS } from '../../queryFieldOp.js';
+import { tableFieldsOnDisk } from './tableFields.js';
 import type { ModifyBridgeResult, ModifyOpContext, ModifyOperation } from '../operation.js';
 
 type Edit = (xml: string, base: QueryDataSourceInfo[], hasField?: TableHasField) => QueryExtensionEdit;
@@ -36,6 +37,36 @@ async function readBaseQueryXml(name: string, symbolIndex: unknown): Promise<str
   const fileName = `${name.toLowerCase()}.xml`;
   const [file] = await findAotFilesInAllPackages('AxQuery', n => n.toLowerCase() === fileName).catch(() => []);
   return file ? fs.readFile(file, 'utf-8').catch(() => null) : null;
+}
+
+/**
+ * The field check for the edits: the index, and for a table the index cannot judge
+ * (it lists none of its columns, or there is no index) the table's XML on disk. The
+ * edits are pure and synchronous, so a dry run with a recording check finds the tables
+ * the index cannot judge; those are read once, before the real run.
+ */
+async function fieldChecker(ctx: ModifyOpContext, xml: string, base: QueryDataSourceInfo[], edits: Edit[]): Promise<TableHasField> {
+  let db: any;
+  try { db = (ctx.symbolIndex as any)?.getReadDb?.(); } catch { db = undefined; }
+  const unjudged = new Set<string>();
+  const indexed = (table: string, field: string) => {
+    const status = db ? indexedTableFieldStatus(db, table, field) : SYSTEM_FIELDS.has(field.toLowerCase()) ? 'yes' : 'unknown';
+    if (status === 'unknown') unjudged.add(table.toLowerCase());
+    return status;
+  };
+  let dry = xml;
+  for (const edit of edits) {
+    const r = edit(dry, base, (table, field) => indexed(table, field) !== 'no');
+    if (r.kind === 'refused') break;
+    if (r.kind === 'written') dry = r.xml;
+  }
+  const onDisk = new Map<string, Set<string> | null>();
+  for (const table of unjudged) onDisk.set(table, await tableFieldsOnDisk(table, ctx.symbolIndex));
+  return (table, field) => {
+    const status = indexed(table, field);
+    if (status !== 'unknown') return status === 'yes';
+    return onDisk.get(table.toLowerCase())?.has(field.toLowerCase()) ?? true;
+  };
 }
 
 /**
@@ -60,9 +91,7 @@ async function applyEdits(ctx: ModifyOpContext, edits: Edit[]): Promise<ModifyBr
           '(it must be an existing AxQuery) — nothing was written.',
       };
     }
-    let db: any;
-    try { db = (ctx.symbolIndex as any)?.getReadDb?.(); } catch { db = undefined; }
-    const hasField: TableHasField | undefined = db ? (table, field) => indexedTableHasField(db, table, field) : undefined;
+    const hasField = await fieldChecker(ctx, xml, base, edits);
 
     const messages: string[] = [];
     let changed = false;
