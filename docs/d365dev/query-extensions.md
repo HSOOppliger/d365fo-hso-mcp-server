@@ -1,6 +1,6 @@
 # feat(query): create and fill query extensions (joined data source, field, range)
 
-*Upstream pull request for dynamics365ninja/d365fo-mcp-server, not filed yet. Branch `feature/query-extensions` = one commit, `e9f2faea` on upstream `main` `fbd32003`. On `d365dev` as `bd04ccb9`. The pick is dropped when `d365dev` is rebased onto the upstream release that contains the merged PR. VM test: runs 1 and 2 each found one bug (fixups `ae49e999` and `49772e38`, picked as `d448a94f` and `6cf8e0ed`; squashed into the feature commit before filing), run 3 pending.*
+*Upstream pull request for dynamics365ninja/d365fo-mcp-server, not filed yet. Branch `feature/query-extensions` = one commit, `e402a405` on upstream `main` `fbd32003` (the first commit `e9f2faea` and its two VM-test fixups, squashed; before the squash: `backup/query-extensions-prefixup`). On `d365dev` as `bd04ccb9` + `d448a94f` + `6cf8e0ed`. The picks are dropped when `d365dev` is rebased onto the upstream release that contains the merged PR.*
 
 ## The gap
 
@@ -69,7 +69,7 @@ Shipped shape (`CustOpenInvoicesListPage.PayPredExtension`, PaymentPredictor):
 | `add-data-source` | joins `dataSourceName` / `dataSourceTable` to `joinSource`: a data source of the base query (default: its only root; several roots → refused, pass `joinSource`) as a root wrapper, or one the extension adds, nested in its `DataSources`. Join: exactly one of `joinField` + `relatedField`, `relationName` (`JoinRelationName`), new `useRelations=true`; none → refused (cross join; the two `ExistsJoin` data sources above without any join are not reproduced). `linkType` = join mode, InnerJoin left out. `DynamicFields=Yes` unless new `dynamicFields=false`. Relation `Relation<Suffix><n>`, first free n. `insertIfEmpty` / `dataSourceReadOnly` refused |
 | `add-query-field` | base data source → root `AxQueryExtensionQueryDataSourceField` with `Parent`; added data source → its own `Fields`. Skipped when the data source has `DynamicFields=Yes` or already selects the field (base or extension); refused when the entry name is taken by another field. `dataSources[]` all-or-nothing as on `AxQuery`; `tags` refused |
 | `add-query-range` | base data source → root `AxQueryExtensionQueryDataSourceRange` with `Parent`; added data source → its own `Ranges`. `rangeValue` optional (none = open range, as 4 of the 5 files). Same name on the base data source refused, in the extension skipped |
-| all three | the base query is read (`findBaseObjectXml`) and every data source name checked against it and the extension; fields checked against the index (`indexedTableHasField`). An unreadable base query: names are not checked and the reply says so; a default `joinSource` is then refused. `DerivedTable` is not written. The file is spliced, every other byte stays |
+| all three | the base query is read (`findBaseObjectXml`, else any package folder, as `referenceGroupControl.ts` does for tables) and every data source name checked against it and the extension; a base query found nowhere refuses, since a wrong `Parent` only fails at build. Fields are checked against the index; where it lists no columns of the table (no index, or not built yet), against the table's or view's XML and its extensions (new `ops/query/tableFields.ts`; new `indexedTableFieldStatus` tells "not listed" from "cannot judge", `indexedTableHasField` answers as before). `DerivedTable` is not written. The file is spliced, every other byte stays |
 
 Routing: the switch in `modifyD365File.ts` has arms of these three names for other object types, and
 `MODIFY_OPERATIONS` is keyed by name. New in `ops/registry.ts`: `TYPED_MODIFY_OPERATIONS`
@@ -105,13 +105,10 @@ are a separate export, so a rebase after it is mechanical.
 `npm run build`, `typecheck`, `lint` (no new findings) and `test:run` pass (675 files, 9,213 tests), except
 `tests/packaging/publishedFiles.test.ts`, which fails the same way on `main` on this machine.
 
-- [ ] Tested on a dev VM: create a query extension of a standard query, add a joined data source, a field and a
-  range, build. First run (empty index): create, the join, both fields, both ranges (one without a value) and
-  the idempotent repeat were written as Visual Studio writes them. But the base query was not found, so an
-  unknown data source name was written with only a warning. Fixed: the base query is read from any package
-  folder, and the operations refuse when it is found nowhere. Second run: `NoSuchDs` and the cross join were
-  refused, but an unknown field was written, because the index listed no columns of the table. Fixed: such a
-  field is checked against the table's XML and its extensions (`indexedTableFieldStatus` tells "not listed"
-  from "cannot judge"; `indexedTableHasField` answers as before). Third run pending.
+- [x] Tested on a dev VM with an empty index: `create` of `CustTable.<Suffix>`; `add-data-source` joining
+  `CustGroup` to `CustTable` (OuterJoin, field pair, `dynamicFields=false`); two fields on it; a range on
+  `CustTable` with a value and one on the new data source without; a repeated field (skipped); refusals for
+  an unknown data source, a missing join and an unknown field, each writing nothing; build. The two earlier
+  runs found the base query and an unknown field going unchecked without an index; both are fixed above.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
