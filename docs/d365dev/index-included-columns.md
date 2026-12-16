@@ -1,6 +1,6 @@
 # feat(table): included columns on indexes, changed in place by `add-index`
 
-*Upstream pull request [#1419](https://github.com/dynamics365ninja/d365fo-mcp-server/pull/1419) for dynamics365ninja/d365fo-mcp-server, filed 2026-12-11 from branch `feature/index-included-columns` = one commit, `9327fae8` on upstream `main` `fbd32003`. On `d365dev` since 2026-12-11 as `f96941b3`; for this, `d365dev` was rebuilt on unreleased upstream `main` `fbd32003` (exception to the release-tag sync rule, as for #1414). The pick is dropped when `d365dev` is rebased onto the upstream release that contains the merged PR. The text below is the PR description as filed; its test counts are for the PR branch.*
+*Upstream pull request [#1419](https://github.com/dynamics365ninja/d365fo-mcp-server/pull/1419) for dynamics365ninja/d365fo-mcp-server, filed 2026-12-11 from branch `feature/index-included-columns` = one commit, `9327fae8` on upstream `main` `fbd32003`; **merged 2026-12-15** (`3e51903e`). On `d365dev` since 2026-12-11 as `f96941b3`; for this, `d365dev` was rebuilt on unreleased upstream `main` `fbd32003` (exception to the release-tag sync rule, as for #1414). The pick was dropped on 2026-12-16 when `d365dev` was rebuilt on upstream `main` `b82c1024`, which contains the merge. The text below is the PR description as filed; its test counts are for the PR branch.*
 
 ## The gap
 
