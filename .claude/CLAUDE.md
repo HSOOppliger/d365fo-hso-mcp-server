@@ -24,4 +24,5 @@ plus, from the hosting repo (read-only): cd /mnt/d/Dev/D365DevMCP && D365FO_UPST
 
 ## Work packages (design: /mnt/d/Dev/D365DevMCP/docs/SERVER-EXTENSIONS.md)
 WP10–WP15 (find_references in write-only mode, extension name formats, xref SQLite provider, reserved-word check,
-exact label lookup) are merged upstream and released in v1.23.0.
+exact label lookup) are merged upstream and released in v1.23.0. Table field GroupPrompt (#1414), index included
+columns (#1419), query extensions (#1447) and the form-extension DataSourceQuery refusal (#1448) are released in v1.28.0.

@@ -1,6 +1,6 @@
 # fix(form-extension): refuse add-data-source when the base form has a DataSourceQuery
 
-*Upstream pull request #1448 (filed 2026-12-14, **merged 2026-12-15**, `3b6e7efc`) for dynamics365ninja/d365fo-mcp-server, from branch `fix/form-ext-datasource-query` = one commit, `51f67eae` on upstream `main` `fbd32003`. It was on `d365dev` as `72173901` (tag `v1.27.1-d365dev.3`); the pick was dropped on 2026-12-16 when `d365dev` was rebuilt on upstream `main` `b82c1024`, which contains the merge. `feat/form-ext-remove-data-source` (form-ext-remove-data-source.md) builds on it and is on hold: remove-data-source is to be built for all object types at once. The text below is the PR description as filed; its test counts are for the PR branch.*
+*Upstream pull request #1448 (filed 2026-12-14, **merged 2026-12-15**, `3b6e7efc`) for dynamics365ninja/d365fo-mcp-server, from branch `fix/form-ext-datasource-query` = one commit, `51f67eae` on upstream `main` `fbd32003`. It was on `d365dev` as `72173901` (tag `v1.27.1-d365dev.3`); the pick was dropped on 2026-12-16 when `d365dev` was rebuilt on upstream `main` `b82c1024`, which contains the merge. Released in upstream v1.28.0 (2026-12-17). `feat/form-ext-remove-data-source` (form-ext-remove-data-source.md) builds on it and is on hold: remove-data-source is to be built for all object types at once. The text below is the PR description as filed; its test counts are for the PR branch.*
 
 ## The bug
 

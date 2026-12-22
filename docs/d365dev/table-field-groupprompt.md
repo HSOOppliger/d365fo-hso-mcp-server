@@ -1,6 +1,6 @@
 # feat(table): set a table field's GroupPrompt with `fieldGroupPrompt`
 
-*Upstream pull request [#1414](https://github.com/dynamics365ninja/d365fo-mcp-server/pull/1414) for dynamics365ninja/d365fo-mcp-server, filed 2026-12-08 from branch `feature/table-field-groupprompt` = one commit, `7058b605` on upstream `main` `53d16d08`; **merged 2026-12-09**. It was on `d365dev` as `082b7984` (tag `v1.27.1-d365dev.1`); the pick was dropped on 2026-12-11 when `d365dev` was rebuilt on upstream `main` `fbd32003`, which contains the merge. The text below is the PR description as filed; its test counts are for the PR branch.*
+*Upstream pull request [#1414](https://github.com/dynamics365ninja/d365fo-mcp-server/pull/1414) for dynamics365ninja/d365fo-mcp-server, filed 2026-12-08 from branch `feature/table-field-groupprompt` = one commit, `7058b605` on upstream `main` `53d16d08`; **merged 2026-12-09**. It was on `d365dev` as `082b7984` (tag `v1.27.1-d365dev.1`); the pick was dropped on 2026-12-11 when `d365dev` was rebuilt on upstream `main` `fbd32003`, which contains the merge. Released in upstream v1.28.0 (2026-12-17). The text below is the PR description as filed; its test counts are for the PR branch.*
 
 ## The gap
 
